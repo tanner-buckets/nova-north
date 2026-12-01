@@ -675,6 +675,37 @@ on their card and in their total.
 Secret is not the same as retired. A retired badge is finished with; a secret one
 is live and unannounced.
 
+### The Elite 4 says who was beaten
+
+`elite_four_wins.defeated_player_id` names which of the four a battle was won
+against. The list offered is every past Champion and every judge on the roster —
+`elite_four_opponents()`, a function rather than three queries in page code, so
+who counts is decided in one place.
+
+Judges are `kind = 'staff'` with a player record, the upload screen's own
+definition, **plus retired ones**, which that screen excludes. The reasons
+differ: the upload screen is choosing who to pay for being here today, and this
+is naming who somebody beat in the past — a judge who has since left the roster
+still sat on the Elite 4 last season, and a record that cannot name them is a
+gap nobody can fill. Volunteers are not offered. Somebody who is both a Champion
+and a judge appears once, labelled as both.
+
+**The screen requires it; the column is nullable.** Every win recorded before
+the column existed has nobody named, and there is no honest value to invent, so
+the table admits null while the screen refuses to add another one. Those old
+rows read as *Nobody recorded* — a gap, not an error.
+
+Correcting an opponent means clearing the battle and recording it again, which
+dates the win today rather than when it happened. `elite_four_wins` grants
+INSERT and DELETE and no UPDATE, and that posture is older than this column; the
+screen says what the cost is rather than letting somebody find out afterwards.
+The same opponent in two battles is a warning and not a refusal, the rule
+`event_staffing` already follows.
+
+**It also makes `elite_four_wins` reference `players` twice**, which every
+duplicate-player merge so far would have missed — see the merge notes in
+`CLAUDE.md`.
+
 ### A badge can be earned in steps
 
 Some badges are a short list of things rather than one moment: Raid is a Level 1,

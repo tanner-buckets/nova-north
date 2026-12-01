@@ -344,6 +344,22 @@ it runs.
   only because that duplicate happened to have no rows in any of them. The
   current list is in `20261112120000`; when a new table takes a `player_id`, it
   belongs in the next merge.
+- **AND EVERY COLUMN, NOT EVERY TABLE.** Every merge so far has walked one
+  `player_id` per table, and `elite_four_wins` now references `players` twice:
+  `player_id`, who won, and `defeated_player_id`, who they beat. A merge that
+  moves only the first leaves rows pointing at the duplicate and the final
+  delete fails on the foreign key — loud rather than silent, but a merge that
+  stops half way is its own problem. The next one needs both:
+
+  ```sql
+  update public.elite_four_wins set player_id = v_keep where player_id = v_dupe;
+  update public.elite_four_wins set defeated_player_id = v_keep
+   where defeated_player_id = v_dupe;
+  ```
+
+  The second needs no collision check: the unique constraint is on
+  `(player_id, season_year, battle_number)` and says nothing about who was
+  beaten, so moving an opponent reference can never collide.
 - **Where a move would collide, the duplicate's copy is dropped**, because the
   keeper already has that fact and the constraint says so: one attendance row
   per day, one badge once, Champion once a season, one Elite 4 battle per
@@ -2315,6 +2331,50 @@ The Trainer Card screen draws that many checkboxes under the badge's name.
   `align-items: start` so at least the names in a row sit level; the tile
   sizing itself wants `.badge-button` to stop centring, and that changes every
   badge grid on the site rather than only the awarding screen.
+
+### The Elite 4 says who was beaten
+
+A battle is against a person, and `elite_four_wins.defeated_player_id` is which
+one. "Has anybody got past Avery this season" was not a question the table could
+answer before it.
+
+- **The opponent is required by the SCREEN and nullable in the DATABASE**, and
+  the two are not in disagreement. Every win recorded before the column existed
+  has nobody named and there is no honest value to invent for them, so the table
+  has to admit null; the Trainer Card screen will not record a *new* win without
+  one. Same split the loyalty product choice makes. An old row reads as
+  *Nobody recorded* in quiet italics — a gap in the record, not an error, and
+  the battle did happen.
+- **The list is every past Champion and every judge**, from
+  `elite_four_opponents()`. A function rather than three queries in page code,
+  so "who counts as an Elite 4 member" is decided once rather than by whichever
+  screen is asking.
+  - **Champions from any season**, because the Elite 4 is drawn from people who
+    have been through it: last year's Champion is this year's wall.
+  - **Judges are `kind = 'staff'` with a player record**, the upload screen's
+    definition — and **retired ones are included**, which that screen's list
+    excludes. The reasons differ: the upload screen is choosing who to pay for
+    being here today, and this is naming who somebody beat in the past.
+    Somebody who sat on the Elite 4 last season may have left the roster since,
+    and a record that cannot name them is a gap nobody can fill.
+  - **Volunteers are not.** A volunteer helps when they happen to be free; the
+    Elite 4 is a fixture.
+  - **A player reference and not a roster one.** Everybody who can be an Elite 4
+    member already has a player record. The handful of roster rows without one
+    come from the original seed and are a gap the staff screen already nudges
+    somebody to fill, not a shape this column should bend around.
+  - Somebody who is both appears **once**, labelled "Champion and judge".
+- **Correcting it means clearing the battle and recording it again**, which
+  dates the win today rather than when it happened. There is no narrow update
+  function and no `UPDATE` grant: the table grants INSERT and DELETE only, and
+  that posture is older than this column. The screen says so plainly, so a
+  professor is choosing to lose the date rather than discovering it afterwards.
+- **The same opponent in two battles is a warning, not a refusal**, the rule
+  `event_staffing` follows for somebody down for two jobs at one event. Four
+  battles are usually four people and the panel says so, but nothing is blocked.
+- **The panel is four rows, not four tiles.** A select does not fit in a 4.2rem
+  tile, and rows stack properly on a phone instead of squeezing four columns
+  onto one.
 
 ### The badge board
 

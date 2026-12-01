@@ -5287,3 +5287,53 @@ h1.event-name + .event-when {
   fill: currentColor;
   overflow: visible;
 }
+
+/* --- Elite 4 battles --------------------------------------------------------
+   Four rows rather than the four small tiles this used to be. Naming who was
+   beaten is required before a win can be recorded, and a select does not fit
+   in a 4.2rem tile -- so the panel is a list, which also stacks properly on a
+   phone instead of squeezing four columns onto one. */
+.battle-rows {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+.battle-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 2px dashed var(--line);
+  color: var(--muted);
+}
+.battle-row.is-won {
+  border-style: solid;
+  border-color: var(--teal);
+  color: var(--text);
+}
+/* The number keeps its own width so the four rows line up down the left,
+   whatever is beside them. */
+.battle-row .battle-number {
+  flex: 0 0 1.4rem;
+  text-align: center;
+}
+/* Takes the slack, so the button sits at the end on a wide screen and wraps
+   under on a narrow one. min-width: 0 because a long name must wrap inside
+   this rather than push the row wider. */
+.battle-line,
+.battle-pick {
+  flex: 1 1 10rem;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+}
+.battle-pick select { width: 100%; }
+.battle-opponent { font-weight: 600; }
+/* A win recorded before there was anywhere to say who it was against. Quiet,
+   because it is a gap in the record rather than something to go and fix -- the
+   battle did happen. */
+.battle-opponent.is-unsaid { font-weight: 400; font-style: italic; color: var(--muted); }
