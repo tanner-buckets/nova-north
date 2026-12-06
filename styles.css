@@ -3441,13 +3441,6 @@ h1.event-name + .event-when {
 .upnext-list + .upnext-note { margin-top: 0.8rem; }
 
 /* --- League charter ----------------------------------------------------------- */
-/* The nav item, hidden until somebody is signed in. mountProfessorBar() puts
-   has-prof-bar on the body, which is the only signal every public page already
-   shares. It decides what to SHOW -- the page gates its own contents, and the
-   file is fetchable by anyone either way. */
-.nav-prof { display: none; }
-.has-prof-bar .nav-prof { display: inline-block; }
-
 .charter-eyebrow {
   margin: 0 0 0.5rem;
   font-family: var(--font-body);

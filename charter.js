@@ -1,14 +1,12 @@
 // The league charter: what this league is for, and how we expect each other to
 // behave while we are doing it.
 //
-// NOT PUBLISHED YET. The charter itself is finished, but it has not been put in
-// front of the league, so for now the page renders only for a signed-in
-// professor and everybody else gets a short note. That is the same kind of gate
-// as everything else `auth.js` governs: it decides what to SHOW. This file is a
-// static asset anybody can fetch, so a determined reader can read the text in
-// the source -- which is fine, because none of it is secret. It is unannounced,
-// not confidential. To publish it, delete the gate and the `nav-prof` class on
-// the nav item in charter.html.
+// PUBLISHED. It was professor-only for as long as it was unannounced: the page
+// rendered for a signed-in professor and everybody else got a short note, the
+// nav item wore `nav-prof`, and charter.html carried a noindex. All three are
+// gone. The charter has been put in front of the league, so this is an ordinary
+// public page -- which is also why the sources appendix now quotes official
+// documents on a page anybody can read. See the charter notes in CLAUDE.md.
 //
 // Three layers, each pointing at the next: a value says what we care about, a
 // responsibility says what that asks of us on a Sunday, and a source says where
@@ -18,7 +16,7 @@
 // professor asked "says who?" can get from the words to the paragraph in four
 // taps without leaving the page until the last one.
 import { el } from './supabase-client.js';
-import { currentProfessor, mountProfessorBar } from './auth.js';
+import { mountProfessorBar } from './auth.js';
 
 const host = document.querySelector('#charter');
 
@@ -463,32 +461,13 @@ function charter() {
     valuesSection(),
     responsibilitiesSection(),
     sourcesSection(),
-    documentsSection(),
-    el('p', { className: 'section-note',
-      text: 'This charter is finished. It is here for the professors to read '
-          + 'before it goes up for the league.' })
+    documentsSection()
   ];
 }
 
-function notYet() {
-  return [
-    el('p', { className: 'notice notice-quiet',
-      text: 'The league charter is not published yet. It will be here once the '
-          + 'professors have put it in front of the league.' }),
-    el('p', {}, [
-      el('a', { href: 'index.html', text: 'Back to the home page' })
-    ])
-  ];
-}
+host.replaceChildren(...charter());
+host.removeAttribute('aria-busy');
 
-async function load() {
-  try {
-    const professor = await currentProfessor();
-    host.replaceChildren(...(professor ? charter() : notYet()));
-  } finally {
-    host.removeAttribute('aria-busy');
-  }
-}
-
-load();
+// The professor bar still mounts, exactly as it does on every other public
+// page: a professor who is signed in gets their own navigation here too.
 mountProfessorBar();

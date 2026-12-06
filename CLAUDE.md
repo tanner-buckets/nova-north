@@ -1054,14 +1054,20 @@ Static HTML with no module and no database call, like the Resources page.
 `charter.html` carries the whole of the finalised charter: the mission, the
 seven values, what each one asks of us, and the sources behind them.
 
-- **It is not published yet.** The charter is finished but has not been put in
-  front of the league, so the page renders for a signed-in professor and
-  everybody else gets a short note. The nav item wears `nav-prof`, hidden until
-  `mountProfessorBar()` puts `has-prof-bar` on the body — the one signal every
-  public page already shares. Like everything `auth.js` governs this decides
-  what to **show**: the file is fetchable and the text is in it, which is fine,
-  because the charter is unannounced rather than secret. Publishing it is
-  deleting the gate in `charter.js` and the class on the nav item.
+- **It is published**, and it is an ordinary public page. It was professor-only
+  for as long as it was unannounced: `charter.js` rendered the charter for a
+  signed-in professor and a short note for everybody else, the nav item wore
+  `nav-prof` so it only appeared once `mountProfessorBar()` put `has-prof-bar`
+  on the body, and `charter.html` carried a `noindex`. All of that is gone.
+  `mountProfessorBar()` still runs, as it does on every other public page.
+  - **A gate is not the only thing that has to come down.** The page also
+    carried a closing line saying the charter was here for the professors to
+    read before it went up for the league, which was true until the moment it
+    stopped being true and which nothing would have failed over. Copy written
+    for the people behind a gate is the part to go looking for.
+  - **`.nav-prof` went with it**, because the charter item was its only user and
+    a rule nothing selects is a rule that rots. A page that wants to be
+    professor-only in the nav brings it back; the two lines are in the history.
 - **Three layers, each pointing at the next.** A value says what we care about,
   a responsibility says what that asks of somebody on a Sunday, and a source
   says where the expectation comes from in the Play! Pokémon rules. Every link
@@ -1094,12 +1100,16 @@ seven values, what each one asks of us, and the sources behind them.
 - **Every class on this page is `charter-`**, because `.note-text` was already
   the week note on the attendance history table and redefining it there would
   have silently restyled that. The names collided once; do not reuse them.
-- **Quoting an official document in a source is not copying from one.** The
-  rule under **Intellectual property** is about passing official wording off as
-  the league's own. These are short attributed quotations in an appendix whose
-  entire job is to name where a rule comes from, written by the organiser, on a
-  page that is not public. The charter's own text — the mission, the values,
-  the responsibilities — is ours.
+- **Quoting an official document in a source is not copying from one**, and
+  that now has to stand without the help it used to have. The rule under
+  **Intellectual property** is about passing official wording off as the
+  league's own, and these are short attributed quotations, each carrying the
+  document and the section it came from, in an appendix whose entire job is to
+  name where a rule comes from. The reasoning also leaned on the page not being
+  public, and that leg is gone. If the quotations ever have to come out, what
+  the appendix is for survives without them: the document name and the section
+  number are a citation rather than a copy. The charter's own text — the
+  mission, the values, the responsibilities — is ours.
 - **The league is LoCo League in the mission statement**, as everywhere else.
   The charter calls it by the venue's name, which is the room rather than the
   league.
@@ -1846,7 +1856,7 @@ event.html          one event, by ?e=<id>, for a link that can be posted
 prizes.html         prize wall catalog
 players.html        player lookup by Player ID
 gallery.html        approved photographs, and the form that sends one in
-charter.html        the mission and values, professor-only until the draft lands
+charter.html        the mission, the values, and the sources behind them
 chaos-cup.html      what a Chaos Cup is, and example rules
 rentals.js          the rental shelf and bounty list on the programs page
 admin/deck-list-image.js  a photographed deck list: picking, resizing, storing
