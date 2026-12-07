@@ -344,6 +344,22 @@ it runs.
   only because that duplicate happened to have no rows in any of them. The
   current list is in `20261112120000`; when a new table takes a `player_id`, it
   belongs in the next merge.
+- **AND EVERY COLUMN, NOT EVERY TABLE.** Every merge so far has walked one
+  `player_id` per table, and `elite_four_wins` now references `players` twice:
+  `player_id`, who won, and `defeated_player_id`, who they beat. A merge that
+  moves only the first leaves rows pointing at the duplicate and the final
+  delete fails on the foreign key — loud rather than silent, but a merge that
+  stops half way is its own problem. The next one needs both:
+
+  ```sql
+  update public.elite_four_wins set player_id = v_keep where player_id = v_dupe;
+  update public.elite_four_wins set defeated_player_id = v_keep
+   where defeated_player_id = v_dupe;
+  ```
+
+  The second needs no collision check: the unique constraint is on
+  `(player_id, season_year, battle_number)` and says nothing about who was
+  beaten, so moving an opponent reference can never collide.
 - **Where a move would collide, the duplicate's copy is dropped**, because the
   keeper already has that fact and the constraint says so: one attendance row
   per day, one badge once, Champion once a season, one Elite 4 battle per
@@ -1038,14 +1054,20 @@ Static HTML with no module and no database call, like the Resources page.
 `charter.html` carries the whole of the finalised charter: the mission, the
 seven values, what each one asks of us, and the sources behind them.
 
-- **It is not published yet.** The charter is finished but has not been put in
-  front of the league, so the page renders for a signed-in professor and
-  everybody else gets a short note. The nav item wears `nav-prof`, hidden until
-  `mountProfessorBar()` puts `has-prof-bar` on the body — the one signal every
-  public page already shares. Like everything `auth.js` governs this decides
-  what to **show**: the file is fetchable and the text is in it, which is fine,
-  because the charter is unannounced rather than secret. Publishing it is
-  deleting the gate in `charter.js` and the class on the nav item.
+- **It is published**, and it is an ordinary public page. It was professor-only
+  for as long as it was unannounced: `charter.js` rendered the charter for a
+  signed-in professor and a short note for everybody else, the nav item wore
+  `nav-prof` so it only appeared once `mountProfessorBar()` put `has-prof-bar`
+  on the body, and `charter.html` carried a `noindex`. All of that is gone.
+  `mountProfessorBar()` still runs, as it does on every other public page.
+  - **A gate is not the only thing that has to come down.** The page also
+    carried a closing line saying the charter was here for the professors to
+    read before it went up for the league, which was true until the moment it
+    stopped being true and which nothing would have failed over. Copy written
+    for the people behind a gate is the part to go looking for.
+  - **`.nav-prof` went with it**, because the charter item was its only user and
+    a rule nothing selects is a rule that rots. A page that wants to be
+    professor-only in the nav brings it back; the two lines are in the history.
 - **Three layers, each pointing at the next.** A value says what we care about,
   a responsibility says what that asks of somebody on a Sunday, and a source
   says where the expectation comes from in the Play! Pokémon rules. Every link
@@ -1078,12 +1100,16 @@ seven values, what each one asks of us, and the sources behind them.
 - **Every class on this page is `charter-`**, because `.note-text` was already
   the week note on the attendance history table and redefining it there would
   have silently restyled that. The names collided once; do not reuse them.
-- **Quoting an official document in a source is not copying from one.** The
-  rule under **Intellectual property** is about passing official wording off as
-  the league's own. These are short attributed quotations in an appendix whose
-  entire job is to name where a rule comes from, written by the organiser, on a
-  page that is not public. The charter's own text — the mission, the values,
-  the responsibilities — is ours.
+- **Quoting an official document in a source is not copying from one**, and
+  that now has to stand without the help it used to have. The rule under
+  **Intellectual property** is about passing official wording off as the
+  league's own, and these are short attributed quotations, each carrying the
+  document and the section it came from, in an appendix whose entire job is to
+  name where a rule comes from. The reasoning also leaned on the page not being
+  public, and that leg is gone. If the quotations ever have to come out, what
+  the appendix is for survives without them: the document name and the section
+  number are a citation rather than a copy. The charter's own text — the
+  mission, the values, the responsibilities — is ours.
 - **The league is LoCo League in the mission statement**, as everywhere else.
   The charter calls it by the venue's name, which is the room rather than the
   league.
@@ -1830,7 +1856,7 @@ event.html          one event, by ?e=<id>, for a link that can be posted
 prizes.html         prize wall catalog
 players.html        player lookup by Player ID
 gallery.html        approved photographs, and the form that sends one in
-charter.html        the mission and values, professor-only until the draft lands
+charter.html        the mission, the values, and the sources behind them
 chaos-cup.html      what a Chaos Cup is, and example rules
 rentals.js          the rental shelf and bounty list on the programs page
 admin/deck-list-image.js  a photographed deck list: picking, resizing, storing
@@ -2315,6 +2341,50 @@ The Trainer Card screen draws that many checkboxes under the badge's name.
   `align-items: start` so at least the names in a row sit level; the tile
   sizing itself wants `.badge-button` to stop centring, and that changes every
   badge grid on the site rather than only the awarding screen.
+
+### The Elite 4 says who was beaten
+
+A battle is against a person, and `elite_four_wins.defeated_player_id` is which
+one. "Has anybody got past Avery this season" was not a question the table could
+answer before it.
+
+- **The opponent is required by the SCREEN and nullable in the DATABASE**, and
+  the two are not in disagreement. Every win recorded before the column existed
+  has nobody named and there is no honest value to invent for them, so the table
+  has to admit null; the Trainer Card screen will not record a *new* win without
+  one. Same split the loyalty product choice makes. An old row reads as
+  *Nobody recorded* in quiet italics — a gap in the record, not an error, and
+  the battle did happen.
+- **The list is every past Champion and every judge**, from
+  `elite_four_opponents()`. A function rather than three queries in page code,
+  so "who counts as an Elite 4 member" is decided once rather than by whichever
+  screen is asking.
+  - **Champions from any season**, because the Elite 4 is drawn from people who
+    have been through it: last year's Champion is this year's wall.
+  - **Judges are `kind = 'staff'` with a player record**, the upload screen's
+    definition — and **retired ones are included**, which that screen's list
+    excludes. The reasons differ: the upload screen is choosing who to pay for
+    being here today, and this is naming who somebody beat in the past.
+    Somebody who sat on the Elite 4 last season may have left the roster since,
+    and a record that cannot name them is a gap nobody can fill.
+  - **Volunteers are not.** A volunteer helps when they happen to be free; the
+    Elite 4 is a fixture.
+  - **A player reference and not a roster one.** Everybody who can be an Elite 4
+    member already has a player record. The handful of roster rows without one
+    come from the original seed and are a gap the staff screen already nudges
+    somebody to fill, not a shape this column should bend around.
+  - Somebody who is both appears **once**, labelled "Champion and judge".
+- **Correcting it means clearing the battle and recording it again**, which
+  dates the win today rather than when it happened. There is no narrow update
+  function and no `UPDATE` grant: the table grants INSERT and DELETE only, and
+  that posture is older than this column. The screen says so plainly, so a
+  professor is choosing to lose the date rather than discovering it afterwards.
+- **The same opponent in two battles is a warning, not a refusal**, the rule
+  `event_staffing` follows for somebody down for two jobs at one event. Four
+  battles are usually four people and the panel says so, but nothing is blocked.
+- **The panel is four rows, not four tiles.** A select does not fit in a 4.2rem
+  tile, and rows stack properly on a phone instead of squeezing four columns
+  onto one.
 
 ### The badge board
 

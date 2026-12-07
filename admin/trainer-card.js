@@ -33,11 +33,17 @@ let workingSeason = null;  // the season Elite 4 and Champion are being recorded
 let badges = [];        // every active season's badges, newest first
 let activeSeasons = [];
 let ranks = [];
+// Everybody who may be named as an Elite 4 member: every past Champion and
+// every judge on the roster. Loaded once with the badges and the ranks, because
+// it changes when somebody becomes Champion or joins the roster and not while
+// one player's card is open.
+let opponents = [];
 let player = null;
 
 // Set by the local demo so the panels can render without a session.
-export function _setCard(s, b, r, p) {
+export function _setCard(s, b, r, p, o) {
   season = s; workingSeason = s; badges = b; ranks = r; player = p;
+  opponents = o || [];
 }
 
 const BATTLES = [1, 2, 3, 4];
@@ -59,7 +65,8 @@ async function loadState(playerId) {
     supabase.from('badge_progress')
       .select('id, badge_id, step_number, marked_on').eq('player_id', playerId),
     supabase.from('elite_four_wins')
-      .select('id, battle_number, won_on').eq('player_id', playerId).eq('season_year', workingSeason),
+      .select('id, battle_number, won_on, defeated_player_id')
+      .eq('player_id', playerId).eq('season_year', workingSeason),
     supabase.from('champion_awards')
       .select('id, season_year, awarded_on').eq('player_id', playerId),
     supabase.rpc('best_player_rank', { p_player_id: playerId }),
@@ -343,43 +350,124 @@ export function badgePanel(state) {
 
 // --- Elite 4 -----------------------------------------------------------------
 
+// Who an Elite 4 member is, in one line, so a professor picking from a list of
+// names knows which hat each one is wearing. Somebody can be both -- a past
+// Champion who now judges -- and the list says so rather than picking a side.
+function opponentLabel(person) {
+  const name = `${person.first_name} ${person.last_name}`.trim() || person.player_id;
+  const hats = [
+    person.is_champion ? 'Champion' : null,
+    person.is_judge ? 'judge' : null
+  ].filter(Boolean);
+  return hats.length ? `${name} (${hats.join(' and ')})` : name;
+}
+
+// A win recorded against somebody who has since stopped being offered -- a
+// judge moved to volunteer, say -- still has to read as something. The Player
+// ID is the thing that does not change spelling, so it is what is left when
+// the name cannot be looked up.
+function opponentName(id) {
+  if (!id) return null;
+  const found = opponents.find((o) => o.player_id === id);
+  return found ? `${found.first_name} ${found.last_name}`.trim() || id : id;
+}
+
 export function elitePanel(state) {
   const note = el('p', { className: 'form-status', role: 'status' });
   const won = state.elite.size;
 
-  const buttons = BATTLES.map((n) => {
+  // Four battles against four people is how an Elite 4 works, so the same name
+  // twice is almost always a mistake. A WARNING AND NOT A REFUSAL, the rule
+  // event_staffing already follows for somebody down for two jobs at one
+  // event: it is usually an error and occasionally a small league.
+  const named = [...state.elite.values()]
+    .map((r) => r.defeated_player_id).filter(Boolean);
+  const twice = [...new Set(named.filter((id, i) => named.indexOf(id) !== i))];
+
+  const rows = BATTLES.map((n) => {
     const row = state.elite.get(n);
-    const button = el('button', {
-      type: 'button',
-      className: 'battle-toggle' + (row ? ' is-won' : ''),
-      'aria-pressed': row ? 'true' : 'false'
-    }, [
-      el('span', { className: 'battle-number', text: n }),
-      el('span', { className: 'battle-state', text: row ? day(row.won_on) : 'Not won' })
+    const label = el('span', { className: 'battle-number', text: n });
+
+    if (row) {
+      const beat = opponentName(row.defeated_player_id);
+      const clear = el('button', {
+        type: 'button', className: 'link-button', text: 'Clear this battle'
+      });
+
+      clear.addEventListener('click', async () => {
+        clear.disabled = true;
+        status(note, `Clearing battle ${n}.`);
+        try {
+          const { error } = await supabase.from('elite_four_wins')
+            .delete().eq('id', row.id);
+          if (error) throw error;
+          await show(player.player_id);
+        } catch (err) {
+          console.error(err);
+          clear.disabled = false;
+          status(note, `That did not go through: ${err.message || 'unknown error'}.`, 'error');
+        }
+      });
+
+      return el('div', { className: 'battle-row is-won' }, [
+        label,
+        el('span', { className: 'battle-line' }, [
+          beat
+            ? el('span', { className: 'battle-opponent', text: `Beat ${beat}` })
+            : el('span', { className: 'battle-opponent is-unsaid',
+                text: 'Nobody recorded' }),
+          el('span', { className: 'battle-state', text: day(row.won_on) })
+        ]),
+        clear
+      ]);
+    }
+
+    const pick = el('select', { id: `e4-${n}`,
+      'aria-label': `Who they beat in battle ${n}` }, [
+      el('option', { value: '', text: 'Who did they beat?' }),
+      ...opponents.map((o) =>
+        el('option', { value: o.player_id, text: opponentLabel(o) }))
     ]);
 
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      status(note, row ? `Clearing battle ${n}.` : `Recording battle ${n}.`);
+    const record = el('button', {
+      type: 'button', className: 'button button-quiet', text: 'Record the win'
+    });
+
+    record.addEventListener('click', async () => {
+      // Required here and nullable in the database, deliberately. Every win
+      // recorded before this column existed has nobody named and there is no
+      // honest value to invent for them, so the table has to admit null while
+      // the screen refuses to add another one.
+      if (!pick.value) {
+        status(note, `Pick who they beat in battle ${n} before recording it. `
+          + 'The list is every past Champion and every judge.', 'error');
+        pick.focus();
+        return;
+      }
+      record.disabled = true;
+      status(note, `Recording battle ${n}.`);
       try {
-        const { error } = row
-          ? await supabase.from('elite_four_wins').delete().eq('id', row.id)
-          : await supabase.from('elite_four_wins').insert({
-              player_id: player.player_id,
-              season_year: workingSeason,
-              battle_number: n,
-              recorded_by: professor.userId
-            });
+        const { error } = await supabase.from('elite_four_wins').insert({
+          player_id: player.player_id,
+          season_year: workingSeason,
+          battle_number: n,
+          defeated_player_id: pick.value,
+          recorded_by: professor.userId
+        });
         if (error) throw error;
         await show(player.player_id);
       } catch (err) {
         console.error(err);
-        button.disabled = false;
+        record.disabled = false;
         status(note, `That did not go through: ${err.message || 'unknown error'}.`, 'error');
       }
     });
 
-    return button;
+    return el('div', { className: 'battle-row' }, [
+      label,
+      el('span', { className: 'battle-pick' }, [pick]),
+      record
+    ]);
   });
 
   return el('section', { className: 'card' }, [
@@ -391,7 +479,24 @@ export function elitePanel(state) {
           + 'try again as many times as they like, so there is no attempt to '
           + 'record. All four are needed before a Champion attempt, and all four '
           + 'reset next season.' }),
-    el('div', { className: 'battle-toggles' }, buttons),
+    el('p', { className: 'field-help',
+      text: 'Say who they beat. The list is every past Champion and every judge '
+          + 'on the roster, retired ones included. Correcting it means clearing '
+          + 'the battle and recording it again, which dates it today rather than '
+          + 'when it happened — so it is worth getting right first time.' }),
+    opponents.length
+      ? null
+      : el('p', { className: 'field-help is-warning',
+          text: 'Nobody can be named yet: no player has been recorded as '
+              + 'Champion, and no judge on the roster has a player record. '
+              + 'A win cannot be recorded until one of those is true.' }),
+    twice.length
+      ? el('p', { className: 'field-help is-warning',
+          text: `${twice.map(opponentName).join(' and ')} is down for more than `
+              + 'one battle this season. Four battles are usually four different '
+              + 'people, so check it — nothing is stopping you if it is right.' })
+      : null,
+    el('div', { className: 'battle-rows' }, rows),
     note
   ]);
 }
@@ -560,14 +665,21 @@ async function show(playerId) {
     // Every season still being awarded, not just the newest. During a
     // changeover a professor has to be able to give out last season's badges,
     // which is the whole point of retiring a season by hand.
-    const [seasonList, r] = await Promise.all([
+    const [seasonList, r, o] = await Promise.all([
       supabase.rpc('active_badge_seasons'),
-      supabase.from('trainer_card_ranks').select('*').order('sort_order')
+      supabase.from('trainer_card_ranks').select('*').order('sort_order'),
+      // Who may be named as an Elite 4 member. A function rather than three
+      // queries here, so "who counts" is decided in one place rather than by
+      // whichever screen is asking.
+      supabase.rpc('elite_four_opponents')
     ]);
-    if (seasonList.error || r.error) throw seasonList.error || r.error;
+    if (seasonList.error || r.error || o.error) {
+      throw seasonList.error || r.error || o.error;
+    }
 
     activeSeasons = (seasonList.data || []).map(Number);
     ranks = r.data || [];
+    opponents = o.data || [];
 
     const b = await supabase.from('badges').select('*')
       .in('season_year', activeSeasons.length ? activeSeasons : [-1])
