@@ -39,6 +39,10 @@ Many players are children. Privacy rules in this file are not negotiable.
 - **One CSS file.** No CSS framework, no Tailwind, no preprocessor.
 - **No web fonts.** Georgia for display, the system sans for body. Both are
   already on the machine; a font file is a dependency and a request.
+- **Both of those stop at `olympics/`**, which is not the league and is the one
+  named exception to either. It keeps its own two stylesheets and loads two
+  faces from Google. See **The holiday scoreboard** below for why, and do not
+  read it as a precedent for a league page.
 - **ES modules via CDN only.** `supabase-js` is imported from a CDN URL. Nothing
   else is added without asking.
 - **One third-party embed exists**, the Google map in the home page's meeting
@@ -272,7 +276,11 @@ When in doubt about whether something can be shown publicly: it cannot.
   client code, or in an example. If a task seems to need it, stop and ask.
 - `.env` and `.env.local` are gitignored. Never commit them.
 - **Every table gets RLS enabled and at least one policy in the same migration
-  that creates it.** A table without a policy is a bug.
+  that creates it.** A table without a policy is a bug. The single exception is
+  `olympics_secret`, which holds a hashed passcode and has row level security on
+  and no policy at all, so it answers nothing to anybody and only a security
+  definer function ever reads it. That is the other end of this rule rather than
+  a hole in it, and the migration says so where somebody will find it.
 - Public write access exists only for event registration, drop requests and
   gallery submissions. Everything else requires an authenticated professor.
 - Professor identity is checked against the `professors` table by `auth.uid()`.
@@ -1146,6 +1154,58 @@ seven values, what each one asks of us, and the sources behind them.
   list does not carry. It stays plain text rather than being pointed at a
   document somebody guessed at.
 
+## The holiday scoreboard
+
+`olympics/` is a family party scoreboard: three televisions showing
+`olympics/index.html`, one phone editing it at `olympics/edit.html`, four teams
+and three medals. It is not the league. It borrows this project exactly twice --
+the database, and the anon key in `supabase-client.js` -- and nothing else here
+knows it exists.
+
+- **The way in is the comma in the address at the top of the home page.** It is
+  a real anchor, deliberately not dressed as one: the colour of the text around
+  it, no underline, no pointer cursor, nothing on hover. The focus ring stays,
+  because a control no keyboard can reach is a worse trade than a quiet one, and
+  that ring and an unlabelled "," in the tab order are the only traces of it on
+  a league page. `.masthead-comma` pads itself to a tappable size and takes the
+  padding back with a negative margin, so the address measures the same to the
+  hundredth of a pixel with the link as without it. Checked that way, not by eye.
+- **It carries none of the furniture.** No masthead, no nav, no footer, no venue
+  mark, no `styles.css`, and its own tab icon as a data URI so the request for
+  `favicon.ico` never happens. Dropping the branding was the instruction and it
+  is also the point: the party has nothing to do with the league.
+- **Both pages ask not to be indexed.** It is reached from a comma.
+- **THE PASSCODE IS NOT IN THE REPOSITORY**, and the editor stays locked until
+  somebody sets it by hand in the SQL editor. This repository is public and a
+  migration pushed to `main` is applied to production, so a hash committed in
+  one is a hash published in one -- and a short word is no work at all to
+  recover from a bcrypt hash. With no row in `olympics_secret`,
+  `olympics_check()` answers false to everything, which is the right way for
+  this to fail. The line to run is at the top of
+  `20261218120000_holiday_olympics.sql`.
+- **The database stores medal counts and nothing else.** Gold is three points,
+  and the tie-breaks run points, then total medals, then golds, then silvers --
+  all of it in `olympics/js/store.js`, so changing what a gold is worth is a
+  page edit rather than a migration.
+- **Every write goes through a function that asks for the passcode**, and anon
+  holds no insert, update or delete on `olympics_teams`. The four grants are
+  revoked from `public` first and then granted, which is the half that decides
+  anything -- see the `badge_board()` note under **Security**.
+- **A team name is public free text.** Whoever holds the passcode can type
+  anything into it, and three televisions and the Data API will show it. It is a
+  colour by default and should stay a joke rather than a person.
+- **The display page is built for a television**: fixed to the viewport, no
+  cursor, sized in `vh`. A phone opening it out of curiosity gets two columns
+  and a scroll from one media query, and that is the whole of its phone support
+  -- the phone is meant to be on `edit.html`.
+- **The snowflakes and the medals are drawn, not typed**, the rule the game
+  symbols and the Champion star already follow. A snowflake character renders as
+  an emoji on several systems, which beside a script face looks like a mistake.
+- **The two web faces and the second stylesheet are the exception named in the
+  hard constraints**, and they are the whole visual identity of a page that is
+  meant to look nothing like this site. They do not travel: a league page gets
+  Georgia and the system sans.
+
 ## What is on next
 
 The banner at the top of the home page, filled by `home-events.js`. Two
@@ -1886,6 +1946,9 @@ players.html        player lookup by Player ID
 gallery.html        approved photographs, and the form that sends one in
 charter.html        the mission, the values, and the sources behind them
 chaos-cup.html      what a Chaos Cup is, and example rules
+olympics/           the holiday party scoreboard, reached from the comma in the
+                    home page address. Not the league: its own look, its own
+                    stylesheets, nothing of this site but the Supabase client
 rentals.js          the rental shelf and bounty list on the programs page
 admin/deck-list-image.js  a photographed deck list: picking, resizing, storing
 home-events.js      the what-is-on-next banner at the top of the home page

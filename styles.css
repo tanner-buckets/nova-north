@@ -208,6 +208,27 @@ a:hover {
   color: rgba(255, 255, 255, 0.78);
 }
 
+/* The comma in the address is a door, and the whole point of it is that it does
+   not look like one: no colour of its own, no underline, no pointer cursor, no
+   change on hover. The focus ring stays, because a control nobody can reach
+   from a keyboard is a worse trade than a quiet one. The padding widens the tap
+   target on a phone -- a comma is about four pixels wide -- without moving the
+   text, since vertical padding does not affect an inline box's line and the
+   negative margin takes the horizontal back. */
+.masthead-comma {
+  color: inherit;
+  text-decoration: none;
+  cursor: inherit;
+  padding: 0.4rem 0.45rem;
+  margin: -0.4rem -0.45rem;
+}
+
+.masthead-comma:hover,
+.masthead-comma:active {
+  color: inherit;
+  text-decoration: none;
+}
+
 /* The menu, inside the band. A gold underline marks the current page, which the
    old grey strip could not show without inventing another colour. */
 .masthead-nav {
