@@ -314,6 +314,26 @@ is applied to the production database.** There is no confirmation step.
   the ledger carries no attendance date. **Null means not recorded**, from before
   the column existed — never treat it as false, or a day of tournament players
   reads as a day of spectators.
+- **And whether they judged, the same way.** `attendance.judged` follows every
+  rule `played` does, and exists because the answer was being collected and then
+  thrown away: the upload screen asked which judges were there, drew a tag on
+  screen from the answer, and never wrote it down. A judge arrived as a row with
+  `played = false`, indistinguishable from somebody who turned up and did not
+  enter, and the history's Judges column was fed only by the imported
+  spreadsheet era. **Null is not false here either**, and it means something
+  slightly different: not that the column did not exist, but that *nobody was
+  asked*. A screen with no judges question writes null rather than claiming
+  nobody judged, and so does the upload screen when the roster will not load —
+  `judgesAsked` is how a screen says the answer in front of it is a real one.
+  Deriving this from the staff roster instead would be wrong twice over: a
+  roster member who came to play is not a judge that afternoon, and a judge who
+  has left the roster since would vanish from a Sunday they worked.
+- **The manual attendance screen does not ask yet**, so a day recorded by hand
+  reports its judges as not recorded rather than as none. That is honest and it
+  is half a feature: a Sunday with no tournament file still has a judge. The
+  card to copy is `judgesCard()` in `admin/upload.js`, and it would want
+  lifting into `attendance-core.js` rather than copied, like everything else
+  both recording screens share.
 - **Derive, do not store.** Division comes from birth year. Loyalty week count
   comes from counting distinct attendance dates. Release membership comes from the
   date falling inside the release window. Consent in force comes from the flag
@@ -695,9 +715,17 @@ it runs.
   comes from `professors` joined to their own player record, never from IDs
   written into page code: who judges changes.
 - **A judge earns what anybody added by hand earns** — the loyalty week and the
-  attendance point, and no play award. Judging is not playing. A judge who also
-  played is in the file already, so their box is ticked and locked rather than
-  offering to add them twice.
+  attendance point, and no play award. Judging is not playing.
+- **THE BOX MEANS ONE THING: did this person judge today.** It used to mean two,
+  and that is what made the answer unrecordable. For somebody already in the
+  file it was ticked and disabled, saying "already counted" rather than
+  "judged" — so a roster member who came to play read as a judge, while a judge
+  who also played could not be marked as one at all. Being in the file is said
+  by the tag beside the name, which is what that state was actually reporting.
+  Ticking somebody already on the list records what they did and does not add
+  them twice; unticking takes off only the people this card put there, because
+  somebody from the file played and somebody added at the desk turned up, and
+  neither stops being true because they did not judge.
 - **Ask how many other attendees there were** — parents, siblings, anyone in the
   room without a Player ID. They earn nothing and are never recorded by name.
   The count is per **day**, not per file: two files from one Sunday are one
@@ -1963,6 +1991,13 @@ than keeping them apart.
 - The sheet's columns map on as **players played, judges attended, learn-to-play
   visitors are others**. Judging is not playing, which is already the rule for a
   judge added by hand at the upload screen.
+- **The Judges column counts the same people again; it is not a third slice of
+  the day.** A judge who played is in Played and in Judges, a judge who did not
+  is in Attended and in Judges, and Played plus Attended still accounts for
+  every player. The imported era already worked this way — its judges *are* its
+  attended figure — and the live era now matches it instead of printing a dash.
+  A dash there means nobody was asked, which is every Sunday before
+  `20261208120000` and every day recorded on a screen that does not ask.
 - **An imported week has no birth years behind it**, so it reports its age split
   as unknown and the table prints `not recorded` across the three division
   columns. Three zeroes would claim no children came. This is the same rule the
@@ -2443,7 +2478,14 @@ to open the Trainer Card forty times.
 - **`badge_board()` is `security definer` and raises for anybody who is not a
   professor**, and EXECUTE is revoked from `public` first. Postgres grants
   EXECUTE to PUBLIC by default, so the grant to `authenticated` is not what
-  decides who may call it — without the revoke, anon can.
+  decides who may call it — without the revoke, anon can. **Revoking from
+  `anon` alone does not do it**, which is the mistake the two attendance
+  functions carried from the day they were written until `20261208120000`:
+  `revoke ... from anon` leaves the PUBLIC default in place and
+  `has_function_privilege('anon', ...)` still answers true. Neither leaked
+  anything, because both bodies test `is_professor()` and return nothing
+  otherwise, but that is the body defending what the grant should have.
+  `grep` for `from anon` before adding another.
 - **All the steps ticked and the badge not given is drawn differently**, in
   gold, and says "all 3 steps done, badge not awarded" to a screen reader.
   Somebody did the work and nobody recorded it, which is the most actionable

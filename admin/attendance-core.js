@@ -234,7 +234,8 @@ function newPlayerForm(onPick) {
 export async function recordAttendance({
   attendees, known, attendedOn, attendActionId, playActionId,
   createMissing, professor, actions, source, reason, skipPlayFor,
-  otherAttendees, attendPoints, playPoints, sourceRef, prizePacks
+  otherAttendees, attendPoints, playPoints, sourceRef, prizePacks,
+  judgesAsked
 }) {
   // A screen may hand over the number of points itself rather than let the
   // earning action decide. Point values are defaults a professor can change at
@@ -295,6 +296,13 @@ export async function recordAttendance({
       // row, and the ledger carries no attendance date, so this is the only
       // place the day and the fact meet.
       played: !!p.played,
+      // NULL UNLESS THE SCREEN PUT THE QUESTION. A screen with no judges list
+      // has not learned that nobody judged; it has not asked, and writing
+      // false would have the history report a Sunday with a judge on it as a
+      // Sunday with none. judgesAsked is how a screen says the answer in front
+      // of it is a real one -- the upload screen passes false when the roster
+      // would not load, for the same reason.
+      judged: judgesAsked ? !!p.judged : null,
       created_by: professor.userId
     })), { onConflict: 'player_id,attended_on', ignoreDuplicates: true })
     .select('player_id');
@@ -322,6 +330,27 @@ export async function recordAttendance({
       .in('player_id', playedAgain)
       .not('played', 'is', true);
     if (promoteErr) { promoteErr.stage = 'attendance'; throw promoteErr; }
+  }
+
+  // Judging is promoted the same way and for the same reason: somebody already
+  // recorded for the day has a row, ignoreDuplicates left it alone, and that
+  // row says nothing about judging. A morning file and an afternoon one are one
+  // Sunday, and whoever judged it judged it.
+  //
+  // Only ever null or false to true, never back. A second upload that does not
+  // happen to tick somebody is not a statement that they did not judge.
+  const judgedAgain = judgesAsked
+    ? eligible.filter((p) => p.judged && !newlyPresent.has(p.player_id))
+        .map((p) => p.player_id)
+    : [];
+
+  if (judgedAgain.length) {
+    const { error: judgeErr } = await supabase.from('attendance')
+      .update({ judged: true })
+      .eq('attended_on', attendedOn)
+      .in('player_id', judgedAgain)
+      .not('judged', 'is', true);
+    if (judgeErr) { judgeErr.stage = 'attendance'; throw judgeErr; }
   }
 
   const ledger = [];
