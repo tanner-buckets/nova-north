@@ -31,6 +31,12 @@ let actions = [];       // earning_actions rows
 let alreadyPaid = new Set();   // already have the play point for this tournament
 let judges = [];        // professors with a player record of their own
 let judgesError = false;
+// Who judged today, by Player ID. A set rather than a flag on the attendee,
+// because "did they judge" is the same question whether somebody is in the
+// file, was added by hand, or is only here because their box was ticked -- and
+// the file half cannot carry a flag, since those rows are rebuilt from the
+// file on every read.
+let judged = new Set();
 let others = null;      // the other-attendee field, built once per file
 let packs = null;       // the prize pack boxes, likewise
 let earn = null;        // the fields on the record card, likewise
@@ -92,11 +98,24 @@ function playReason() {
 
 function allAttendees() {
   const seen = new Set();
-  return [...parsed.players, ...extras].filter((p) => {
+  const everybody = [...parsed.players, ...extras].filter((p) => {
     if (seen.has(p.player_id)) return false;
     seen.add(p.player_id);
     return true;
   });
+
+  // Stamped here rather than kept on the attendee, so the answer is the same
+  // one whichever list somebody arrived in. A judge who also played is a
+  // parsed row, rebuilt from the file on every read, and this is the only
+  // place to reach it.
+  return everybody.map((p) => ({ ...p, judged: judged.has(p.player_id) }));
+}
+
+// Whether the judges question was actually put. The card draws a list of the
+// roster, and when there is no roster to draw there is no answer either way --
+// so the write records null rather than claiming nobody judged.
+function judgesAnswerable() {
+  return !judgesError && judges.length > 0;
 }
 
 async function refreshKnown() {
@@ -220,23 +239,45 @@ export function judgesCard() {
   }
 
   const boxes = judges.map((judge) => {
-    // Somebody who played in the tournament is already counted, and cannot be
-    // taken off the list by unticking a box here.
     const inFile = parsed.players.some((p) => p.player_id === judge.player_id);
-    const added = extras.some((p) => p.player_id === judge.player_id);
 
+    // THE BOX MEANS ONE THING: did this person judge today. It used to mean
+    // two, and that is what made the answer unrecordable. For somebody in the
+    // file it was ticked and locked, saying "already counted" rather than
+    // "judged" -- so a roster member who came to play read as a judge, while
+    // a judge who also played could not be marked as one. Being in the file
+    // is said by the tag beside the name instead, which is what it was
+    // actually reporting.
     const box = el('input', { type: 'checkbox', id: `judge-${judge.player_id}` });
-    box.checked = inFile || added;
-    box.disabled = inFile;
+    box.checked = judged.has(judge.player_id);
 
     box.addEventListener('change', () => {
       if (box.checked) {
-        extras.push({ ...judge, added: true, judged: true });
-        known.add(judge.player_id);
-        status(note, `${judge.first_name} added.`, 'good');
+        judged.add(judge.player_id);
+        // Already on the list, from the file or from the search. Ticking says
+        // what they did, and must not put them on it twice.
+        if (!allAttendees().some((p) => p.player_id === judge.player_id)) {
+          extras.push({ ...judge, added: true, fromJudges: true });
+          known.add(judge.player_id);
+          status(note, `${judge.first_name} added as a judge.`, 'good');
+        } else {
+          status(note, `${judge.first_name} recorded as judging.`, 'good');
+        }
       } else {
-        extras = extras.filter((p) => p.player_id !== judge.player_id);
-        status(note, `${judge.first_name} taken off.`);
+        judged.delete(judge.player_id);
+        // Only the ones this card put on the list come off it again. Somebody
+        // in the file played, and somebody added by hand at the desk turned
+        // up: neither stops being true because they did not judge after all.
+        const own = extras.find((p) => p.player_id === judge.player_id && p.fromJudges);
+        if (own) {
+          extras = extras.filter((p) => p !== own);
+          // Left in `known`. It is a cache of who already exists in the
+          // players table, and a roster judge does -- taking them out would
+          // have a later re-tick try to create them again.
+          status(note, `${judge.first_name} taken off.`);
+        } else {
+          status(note, `${judge.first_name} is no longer recorded as judging.`);
+        }
       }
       redraw();
       // redraw replaces the whole screen, so the box that was just clicked has
@@ -259,6 +300,12 @@ export function judgesCard() {
     el('p', { text: 'A judge earns the day like anyone who turned up: the '
       + 'loyalty week and the point for attending. Not the play award, because '
       + 'judging is not playing.' }),
+    el('p', { className: 'field-help',
+      text: 'Ticking somebody records that they judged, and the attendance '
+          + 'history counts them as a judge for the day. Anyone marked “in the '
+          + 'file” played in the tournament and is already on the list below — '
+          + 'tick them as well if they judged too, and leave them alone if they '
+          + 'only played.' }),
     el('ul', { className: 'judge-list' }, boxes),
     note
   ]);
@@ -268,6 +315,7 @@ export function judgesCard() {
 // a session and without a tournament file.
 export function _setUpload(j, p, e) {
   judges = j; parsed = p; extras = e || [];
+  judged = new Set();
   judgesError = false;
 }
 
@@ -531,6 +579,7 @@ function renderPicker() {
         throw new Error('That file has no readable start date. Use manual entry instead.');
       }
       extras = [];
+      judged = new Set();
       // Built here rather than in the card, so redrawing the screen -- which
       // happens every time a judge is ticked -- does not wipe a number already
       // typed into it.
@@ -611,7 +660,10 @@ async function commit({ attendedOn, attendActionId, playActionId, attendPoints,
       // Detection is worth having; refusing is not the professor's decision to
       // lose. Playing in two tournaments earns two lots of points, and only the
       // day itself is counted once.
-      skipPlayFor: payAnyway ? new Set() : alreadyPaid
+      skipPlayFor: payAnyway ? new Set() : alreadyPaid,
+      // Null, not false, where there was no roster to tick. See the note on
+      // judgesAnswerable().
+      judgesAsked: judgesAnswerable()
     });
 
     resultNode.className = 'form-status is-good';

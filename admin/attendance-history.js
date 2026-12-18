@@ -100,9 +100,9 @@ function weekRow(d, onPick) {
       ? el('td', { className: 'muted-note', colspan: '2', text: 'not recorded' })
       : played,
     noSplit ? null : num(d.attended_only),
-    // Only the counted-by-hand weeks know this. On a week with per-player
-    // records a judge is an attendee like any other, and a zero here would
-    // claim nobody judged rather than that nobody wrote it down.
+    // Null means nobody was asked -- a Sunday recorded before judging was
+    // tracked, or one entered on a screen that does not ask. A zero there
+    // would claim nobody judged rather than that nobody wrote it down.
     d.judges === null || d.judges === undefined
       ? el('td', { className: 'muted-note', text: '—' })
       : num(d.judges),
@@ -154,11 +154,12 @@ function weekTable(onPick) {
             el('th', { scope: 'col', text: 'Played',
               title: 'Players who entered the tournament.' }),
             el('th', { scope: 'col', text: 'Attended',
-              title: 'Players who were here but did not enter, judges and staff '
-                   + 'among them.' }),
+              title: 'Players who were here but did not enter, judges among '
+                   + 'them.' }),
             el('th', { scope: 'col', text: 'Judges',
-              title: 'Judges and staff. Recorded for weeks counted by hand; not '
-                   + 'separated out on weeks with per-player records.' }),
+              title: 'How many of them judged. The same people, counted again: '
+                   + 'a judge who played is in Played and a judge who did not '
+                   + 'is in Attended. A dash means nobody was asked.' }),
             // Abbreviated, because the full division names are the three widest
             // headings on a table that already has to scroll on a phone.
             el('th', { scope: 'col', title: 'Junior', text: 'JR' }),
@@ -177,7 +178,9 @@ function weekTable(onPick) {
           + 'the parents, siblings and anyone else without a Player ID, counted '
           + 'by a professor on the day. Played and Attended, and the three '
           + 'divisions, are two ways of splitting Players and do not include '
-          + 'Others. A dash under Others means nobody counted, and the room '
+          + 'Others. Judges is not a third way: it counts the same people '
+          + 'again, wherever they fall, and a dash there means nobody was '
+          + 'asked on that day. A dash under Others means nobody counted, and the room '
           + 'figure carries a plus to say it is a floor rather than a total. '
           + 'Divisions are worked out as at the day itself, so somebody who has '
           + 'had a birthday since is still counted in the division they played '
@@ -631,6 +634,12 @@ function dayPanel() {
             : el('span', { className: 'tag tag-voided', text: 'no birth year' }),
           r.played === true ? el('span', { className: 'tag tag-added', text: 'played' })
             : r.played === false ? el('span', { className: 'tag tag-flight', text: 'attended' })
+            : null,
+          // A second tag, not a replacement for the first. Judging and playing
+          // are two things one person can do on one Sunday, and a judge who
+          // played should not lose either half of that.
+          r.judged === true
+            ? el('span', { className: 'tag tag-added', text: 'judged' })
             : null
         ])))
       );

@@ -1,0 +1,339 @@
+:root {
+  --night: #07102a;
+  --night-2: #12245a;
+  --ice: #e8f3ff;
+  --gold: #ffd56b;
+  --candy: #e63946;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  cursor: none;
+  background: radial-gradient(ellipse at 50% -10%, var(--night-2) 0%, var(--night) 60%) fixed;
+  color: var(--ice);
+  font-family: 'Bebas Neue', 'Arial Narrow', sans-serif;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+#snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---------- Banner ---------- */
+
+.banner {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 2.2vh 4vw 0;
+}
+
+.rings {
+  height: 7vh;
+  display: block;
+  margin: 0 auto 0.6vh;
+  fill: none;
+  stroke-width: 6;
+  filter: drop-shadow(0 0 0.8vh rgba(255, 255, 255, 0.25));
+}
+
+h1 {
+  font-weight: normal;
+  line-height: 0.95;
+}
+
+.line-a {
+  display: block;
+  font-family: 'Mountains of Christmas', cursive;
+  font-weight: 700;
+  font-size: 7.4vh;
+  color: #fff;
+  text-shadow: 0 0.4vh 0 #b3122a, 0 0 2vh rgba(255, 255, 255, 0.35);
+}
+
+/* Drawn, not typed. A snowflake character is whatever the reading font happens
+   to carry, and on several systems that is an emoji beside a script face. */
+.flake {
+  height: 0.62em;
+  width: auto;
+  color: #9fd3ff;
+  vertical-align: 0.02em;
+  margin: 0 1.2vw;
+  display: inline-block;
+  filter: drop-shadow(0 0 0.8vh rgba(159, 211, 255, 0.55));
+  animation: spin 12s linear infinite;
+}
+
+.struck {
+  position: relative;
+  display: inline-block;
+  color: rgba(255, 255, 255, 0.55);
+  text-shadow: none;
+}
+
+/* Candy-cane strikethrough */
+.struck::after {
+  content: '';
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  top: 50%;
+  height: 0.16em;
+  border-radius: 1em;
+  background: repeating-linear-gradient(-45deg, var(--candy) 0 0.18em, #fff 0.18em 0.36em);
+  box-shadow: 0 0.3vh 0.8vh rgba(0, 0, 0, 0.5);
+  transform: rotate(-7deg);
+}
+
+.line-b {
+  display: block;
+  font-size: 15vh;
+  letter-spacing: 1.6vw;
+  margin-right: -1.6vw; /* cancel trailing letter-spacing so it stays centered */
+  background: linear-gradient(180deg, #fff7d6 0%, var(--gold) 45%, #c8891a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0.5vh 0 #7a4a06) drop-shadow(0 0 2.5vh rgba(255, 213, 107, 0.35));
+}
+
+/* String of holiday lights */
+.lights {
+  position: relative;
+  height: 4.5vh;
+  margin: 0.4vh -4vw 0;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+}
+
+.lights::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0.6vh;
+  height: 0.25vh;
+  background: #1f3d2a;
+}
+
+.bulb {
+  position: relative;
+  width: 1.3vh;
+  height: 2.1vh;
+  margin-top: 0.8vh;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: var(--c);
+  box-shadow: 0 0 1.6vh 0.3vh var(--c);
+  animation: twinkle 2.4s ease-in-out infinite;
+}
+
+.bulb::before {
+  content: '';
+  position: absolute;
+  top: -0.6vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0.8vh;
+  height: 0.7vh;
+  background: #2b4a35;
+  border-radius: 0.15vh;
+}
+
+.bulb:nth-child(even) { margin-top: 1.4vh; }
+
+/* ---------- Scoreboard ---------- */
+
+.board {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2vw;
+  padding: 1.5vh 3vw 4vh;
+  min-height: 0;
+}
+
+.team {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3vh 1.5vw 2.5vh;
+  border-radius: 2.4vh;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  border: 0.25vh solid rgba(var(--rgb), .40);
+  box-shadow: inset 0 0 4vh rgba(0, 0, 0, 0.25);
+  transition: box-shadow 0.6s, transform 0.6s;
+}
+
+.team.leader {
+  border-color: var(--gold);
+  box-shadow: 0 0 4vh rgba(255, 213, 107, 0.35), inset 0 0 4vh rgba(0, 0, 0, 0.25);
+}
+
+.rank {
+  position: absolute;
+  top: 1.6vh;
+  left: 1.6vh;
+  font-size: 3.6vh;
+  line-height: 1;
+  padding: 0.6vh 1.2vh 0.3vh;
+  border-radius: 1vh;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  letter-spacing: 0.1vh;
+}
+
+.team.leader .rank {
+  background: var(--gold);
+  color: #3d2600;
+}
+
+.rank:empty { display: none; }
+
+.ring {
+  width: min(23vh, 18vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.3vh solid var(--c);
+  box-shadow: 0 0 3vh rgba(var(--rgb), .55), inset 0 0 3vh rgba(var(--rgb), .35);
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, rgba(var(--rgb), .14) 0%, transparent 70%);
+}
+
+.name-box {
+  width: 78%;
+  height: 62%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.name {
+  color: var(--c);
+  text-align: center;
+  line-height: 0.95;
+  letter-spacing: 0.15vh;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 1.5vh rgba(var(--rgb), .50);
+}
+
+.medals {
+  display: flex;
+  justify-content: center;
+  gap: 1.4vw;
+  width: 100%;
+}
+
+.medal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4vh;
+}
+
+.medal-icon {
+  height: 7vh;
+  width: auto;
+  filter: drop-shadow(0 0.4vh 0.5vh rgba(0, 0, 0, 0.45));
+}
+
+.medal .count {
+  font-size: 5.4vh;
+  line-height: 1;
+}
+
+.medal .count::before {
+  content: '×';
+  font-size: 0.55em;
+  opacity: 0.6;
+  margin-right: 0.3vh;
+  vertical-align: 0.25em;
+}
+
+.total {
+  text-align: center;
+  line-height: 0.85;
+}
+
+.total .value {
+  display: block;
+  font-size: 15vh;
+  color: #fff;
+  text-shadow: 0 0 3vh rgba(var(--rgb), .60);
+}
+
+.total .label {
+  font-size: 3vh;
+  letter-spacing: 0.8vh;
+  opacity: 0.7;
+}
+
+.bump { animation: bump 0.9s ease-out; }
+
+/* ---------- Connection status ---------- */
+
+.status {
+  position: fixed;
+  right: 1.2vw;
+  bottom: 1vh;
+  z-index: 2;
+  font-family: system-ui, sans-serif;
+  font-size: 1.6vh;
+  opacity: 0.45;
+}
+
+.status::before {
+  content: '';
+  display: inline-block;
+  width: 1vh;
+  height: 1vh;
+  border-radius: 50%;
+  margin-right: 0.6vh;
+  background: var(--dot, #888);
+}
+
+.status[data-state='live'] { --dot: #3ddc84; }
+.status[data-state='connecting'] { --dot: #ff4d5e; opacity: 0.9; }
+
+@keyframes twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; box-shadow: 0 0 0.4vh 0 var(--c); }
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@keyframes bump {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.35); color: var(--gold); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulb, .flake, .bump { animation: none; }
+}
+
+/* The board is built for a television. Somebody who opens it on a phone out of
+   curiosity gets two columns and a scroll rather than four slivers. */
+@media (max-width: 760px) {
+  html, body { overflow: auto; cursor: auto; }
+  .board { grid-template-columns: repeat(2, 1fr); gap: 3vw; }
+  .ring { width: min(18vh, 30vw); }
+  .line-b { font-size: 11vh; }
+  .total .value { font-size: 11vh; }
+}
