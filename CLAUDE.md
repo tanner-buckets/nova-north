@@ -70,6 +70,14 @@ If a task seems to need a framework or a build step, stop and ask. Do not add on
   - `images/worlds.png` — the World Championships mark. It was the single mark
     for every premier event and is now the fallback for one that is neither a
     Cup nor a Challenge. Still here on purpose.
+  - `images/snorlax.gif` and `images/snorlax-still.png` — a clip of official
+    animation, supplied by the organiser for the noise meter on the tournament
+    operations page, and asked for by name. It is 13 MB, which is most of this
+    repository: it is 272 frames and all of them are needed, because the whole
+    point of the control is how far into the clip it gets. The still is frame
+    one, written out of the same decoder, so the page costs 36 KB until
+    somebody asks for motion. **It carries a makeagif.com watermark**, which is
+    left alone rather than cropped out.
   - `images/cc-logo.png` — the venue's own mark, behind every earned badge
   - `images/icon-32.png`, `images/icon-180.png`, `favicon.ico` — the same venue
     mark, on graphite, as the tab icon. Chosen by the organiser over an original
@@ -1146,6 +1154,100 @@ seven values, what each one asks of us, and the sources behind them.
   list does not carry. It stays plain text rather than being pointed at a
   document somebody guessed at.
 
+## Tournament operations
+
+`admin/tournament-ops.html` is the two things that want a screen in the room on
+a league day: round timers big enough to read from the far table, and the noise
+meter. It is the only professor screen that reads and writes nothing — there is
+no player on it, and nothing worth recording about how long a round had left at
+ten past three. A refresh starts over, and the page says so.
+
+- **It is behind the sign-in anyway.** There is nothing on it to protect, which
+  is the argument `admin/resources.html` wins with, and the answer here went the
+  other way on purpose: the machine driving the television is a machine a
+  professor is already signed in on, the session persists, so the cost is one
+  sign-in per device rather than one per round.
+- **A timer is a target instant, not a number being decremented.** `endsAt` is
+  the running state and the display is `endsAt - Date.now()`. A counter ticking
+  down drifts, and a background tab that gets throttled would quietly lose
+  minutes of a round. It is also what makes the two-second pause while the
+  animation decodes cost nothing: the clock is not repainted, and no time is
+  lost.
+- **It runs past zero rather than stopping there**, counting up behind a `+` in
+  red. End of time is a procedure rather than a moment, and "how long ago" is
+  the number a judge actually wants.
+- **Counting down rounds the seconds UP and counting over rounds them DOWN.**
+  Otherwise a thirty minute round starts at 29:59, or the instant it runs out
+  reads +0:01.
+- **The cards are built once and re-appended, never rebuilt.** The name is a
+  field somebody types into, and a redraw that replaced the card would throw
+  away their cursor — the fault the upload screen had with its premier
+  checkbox, and the Trainer Card with its step boxes.
+- **The name field looks like a field.** An input dressed as a heading is a
+  control nobody finds until they happen to click it, and the name is the first
+  thing changed on a card.
+- **The digits are sized in `cqw` against the card**, not in `vw` against the
+  window, so one timer is as big as the room it has been given and four shrink
+  to fit without a rule per count. A `clamp()` in `vw` sits underneath for a
+  browser without container queries.
+- **The timers break out of the 46rem text column**, centred on the viewport so
+  they cannot push the page sideways. 46rem is a comfortable line of prose and
+  three clocks inside it are three clocks an inch tall. The trainer card sheet
+  escapes the same cap when it prints, for the same reason.
+- **`max-width: none` on every block here that is a `p` is load bearing.**
+  `styles.css` caps a paragraph at 36rem, which is right for prose and wrong
+  for a clock: the box stays 36rem inside a wider card and centres its contents
+  on the wrong point. It appeared only once a single timer was wider than
+  36rem, which is the first case where the cap bites.
+- **Full screen is offered only where the browser has it.** This page carries
+  the masthead, the nav and the footer like every other professor screen, and
+  on a television those are a third of the picture; the presentation view drops
+  everything that is not a name and a number. A button that silently does
+  nothing is worse than no button.
+
+### Don't Wake Snorlax!
+
+A noise meter for the room, which is a joke with a job: a judge slides it up and
+the tables can see on the screen that they have got loud, which is a quieter
+thing to do than crossing the room to say so.
+
+- **THE SLIDER DECIDES HOW MUCH OF ONE ANIMATION PLAYS.** That is the whole
+  mechanism, and every band is the same sentence with different numbers: play
+  frames nought to N, on a loop, at some speed. Nought to three is the first
+  frame and nothing else; four and five flip through the first three; six and
+  seven play the first half at half speed; eight and nine play the first half;
+  ten plays all 272 frames. So the escalation is the film getting further along
+  rather than five different pictures.
+- **Half a second a frame for the slow flip is chosen, not read from the file.**
+  At the file's own fifteen frames a second those three frames are a flicker;
+  at half a second they read as breathing.
+- **The frames come out of the GIF here, because an `<img>` plays one and does
+  nothing else.** It cannot be paused, started from a chosen frame, stopped part
+  way through, or played at any speed but the one in the file, and this needs
+  all four. `admin/gif-frames.js` is a GIF89a reader written for it, with no
+  library, for the reason `zip-store.js` has none: a format finished in 1990,
+  a few hundred lines of it, and a build step is not on the table.
+- **What the reader returns is the file's own frames, not finished pictures.** A
+  GIF frame is a patch — a rectangle somewhere on the canvas, in its own
+  palette, usually with holes in it — and compositing is the page's job. That is
+  what keeps it affordable: 272 patches of palette indices are about 35MB, where
+  272 finished 480x270 pictures would be 141MB of RGBA, which is more than a
+  television stick should be asked to hold.
+- **A loop restarts from a cleared canvas**, not by painting frame nought over
+  the last frame of the run. 270 of these 272 frames carry a transparent colour,
+  and over a stale canvas the end of the film shows through the start of it.
+- **The still is a separate 36 KB picture and the animation is fetched only when
+  somebody asks for motion.** `images/snorlax-still.png` is frame nought exactly,
+  written from the same decoder, so the quiet end of the meter is instant and a
+  page opened to start a round timer never fetches 13 MB. The slider going above
+  three is what starts the download.
+- **Nothing moves until somebody moves the slider**, which is also the honest
+  answer to reduced motion: the page animates because a person asked it to, at
+  the moment they asked.
+- **There is no sound.** A browser will not play any until somebody has clicked
+  something, and a tournament room does not need a tool that might make a noise.
+- **Every class on this page is `ops-`.** It has a clock, a meter and a set of
+  cards, and `timer`, `meter` and `card` were all taken.
 
 ## What is on next
 
@@ -1895,6 +1997,8 @@ admin/staff.html    the staffing roster, availability and event staffing
 admin/prize-packs.html  prize pack stock per series, week by week, and deliveries
 admin/badge-progress.html  every player against one season's badges, read only
 admin/attendance-core.js  the shared write, and the boxes both recording screens carry
+admin/tournament-ops.html  round timers and the noise meter, for the day itself
+admin/gif-frames.js  a GIF read into its frames, so a slider can decide how much of one plays
 admin/printables.html  handouts for players, built from the database
 admin/sheet-trainer-card.js  the Trainer Card Program information sheet
 admin/sheet-chaos-cup.js     the Chaos Cup rules sheet and its catalogue

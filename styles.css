@@ -5330,3 +5330,250 @@ h1.event-name + .event-when {
    because it is a gap in the record rather than something to go and fix -- the
    battle did happen. */
 .battle-opponent.is-unsaid { font-weight: 400; font-style: italic; color: var(--muted); }
+
+/* --- Tournament operations ------------------------------------------------
+   Round timers and the noise meter. Every class here is `ops-`: this page has
+   a clock, a meter and a set of cards, and `timer`, `meter` and `card` are
+   words a stylesheet this size cannot afford to redefine. */
+
+.ops-panel {
+  margin-top: 2.25rem;
+}
+.ops-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.ops-timers {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+}
+.ops-timer-none {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.ops-timer {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: 8px;
+  padding: 0.9rem 1rem 1rem;
+  /* The digits are sized against this card rather than against the window, so
+     a timer is as big as the room it has been given and four of them beside
+     each other shrink to fit without a rule per count. */
+  container-type: inline-size;
+}
+.ops-timer[data-state='running'] { border-left-color: var(--gold-line); }
+.ops-timer[data-state='over'] { border-left-color: var(--danger); }
+
+/* A field, and it looks like one. An input dressed as a heading is a control
+   nobody finds until they happen to click it, which is the opposite of what
+   the thing is for: the name is the first thing a professor changes. */
+.ops-timer-name {
+  width: 100%;
+  font-family: var(--font-head);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+}
+.ops-timer-name:focus {
+  background: var(--card);
+  border-color: var(--gold);
+}
+
+/* `max-width: none` is load bearing on every block here that is a `p`. The
+   stylesheet caps a paragraph at 36rem, which is a line of prose and exactly
+   right for one -- but these are a clock, a word under a picture and a
+   slider, and a 36rem box inside a wider card centres its contents on the
+   wrong point. It showed up only on a single wide timer, because that is the
+   first time the card is wider than 36rem. */
+.ops-clock {
+  margin: 0.4rem 0 0.2rem;
+  max-width: none;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  color: var(--ink);
+  /* A clock whose digits change width jitters every second. */
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  font-size: clamp(3rem, 19vw, 9rem);
+}
+@supports (container-type: inline-size) {
+  .ops-clock { font-size: 22cqw; }
+}
+.ops-timer[data-state='paused'] .ops-clock { color: var(--muted); }
+.ops-timer[data-state='over'] .ops-clock { color: var(--danger); }
+
+.ops-timer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+.ops-timer-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.ops-timer-set label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.ops-timer-set input {
+  width: 4.5rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: inherit;
+  font-size: 0.95rem;
+}
+.ops-timer-set input:disabled {
+  background: var(--paper);
+  color: var(--muted);
+}
+.ops-timer-set .link-button { margin-left: auto; }
+
+/* Full screen. The page carries a masthead, a nav and a footer like every
+   other professor screen, and on a television those are a third of the
+   picture -- so the presentation view drops everything that is not a name and
+   a number, including the duration fields, which nobody sets from across the
+   room. */
+.ops-timers-panel:fullscreen {
+  background: var(--ink);
+  padding: 1.5vh 2vw;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ops-timers-panel:fullscreen > h2,
+.ops-timers-panel:fullscreen > .section-note,
+.ops-timers-panel:fullscreen .ops-timer-set {
+  display: none;
+}
+.ops-timers-panel:fullscreen .ops-timers {
+  flex: 1;
+  align-content: center;
+  margin-top: 0;
+}
+.ops-timers-panel:fullscreen .ops-timer {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.ops-timers-panel:fullscreen .ops-clock { color: #fff; }
+.ops-timers-panel:fullscreen [data-state='paused'] .ops-clock { color: rgba(255, 255, 255, 0.55); }
+.ops-timers-panel:fullscreen [data-state='over'] .ops-clock { color: #ff7a70; }
+.ops-timers-panel:fullscreen .ops-timer-name {
+  background: transparent;
+  border-color: transparent;
+  color: #fff;
+  text-align: center;
+  font-size: 1.4rem;
+}
+
+/* --- Don't Wake Snorlax! --- */
+
+.ops-snorlax {
+  max-width: 40rem;
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.ops-snorlax-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #000;
+}
+.ops-snorlax-word {
+  margin: 0;
+  max-width: none;
+  text-align: center;
+  font-family: var(--font-head);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.ops-snorlax-status {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* Ten segments, and nought lights none of them. The colour is the warning:
+   green while the room is a room, amber when it is getting loud, red when
+   somebody is about to be asked. */
+.ops-meter {
+  display: flex;
+  gap: 0.35rem;
+}
+.ops-meter-segment {
+  flex: 1;
+  height: 1.1rem;
+  border-radius: 3px;
+  background: var(--line);
+  transition: background-color 120ms linear;
+}
+.ops-meter-segment[data-lit='yes'][data-zone='quiet'] { background: var(--green); }
+.ops-meter-segment[data-lit='yes'][data-zone='loud'] { background: var(--amber); }
+.ops-meter-segment[data-lit='yes'][data-zone='danger'] { background: var(--danger); }
+
+.ops-noise-field {
+  margin: 0;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.ops-noise-field label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.ops-noise-slider {
+  width: 100%;
+  accent-color: var(--gold);
+}
+
+@media (min-width: 46rem) {
+  .ops-timers[data-count='2'] { grid-template-columns: repeat(2, 1fr); }
+  .ops-timers[data-count='3'] { grid-template-columns: repeat(3, 1fr); }
+  .ops-timers[data-count='4'] { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+}
+
+/* The timers break out of the text column, which the rest of this page keeps.
+   `main` is capped at 46rem because that is a comfortable line of prose, and
+   three clocks inside 46rem are three clocks about an inch tall -- which is
+   the one thing this panel must not be. Centred on the viewport rather than
+   widened in place, so it cannot push the page sideways. The trainer card
+   sheet already escapes the same cap when it prints, for the same reason: the
+   measurement that suits reading does not suit the thing being looked at. */
+@media (min-width: 60rem) {
+  .ops-timers-panel {
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 94vw;
+    max-width: 90rem;
+  }
+}

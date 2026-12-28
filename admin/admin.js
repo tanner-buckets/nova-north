@@ -71,6 +71,8 @@ const SECTIONS = [
         note: 'Create and edit events, set what they cost, and decide which take pre-registration.' },
       { href: 'staff.html', name: 'Staff schedule',
         note: 'Who can make each event, and who is organiser, head judge and floor judge on the day. Past events are kept.' },
+      { href: 'tournament-ops.html', name: 'Tournament operations',
+        note: 'Round timers big enough to read across the room, and the noise meter. Nothing is recorded; it all runs in the browser.' },
       { href: 'upload.html', name: 'Upload a TDF',
         note: 'Records attendance and awards points for an event. The file is read in your browser and never uploaded anywhere.' },
       { href: 'attendance.html', name: 'Record attendance by hand',
